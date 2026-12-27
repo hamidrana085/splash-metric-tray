@@ -22,10 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let monitor = SplashMonitor()
     private var pollTimer: Timer?
 
-    // A single unified tray icon. Clicking it opens one popover that lists
-    // all three indicators together, each as its own row.
+    // A single unified tray icon. Clicking it opens a standard NSMenu
+    // (no custom views, no bounce animation — native macOS dropdown look).
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -33,6 +32,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(trayClicked(_:))
         statusItem = item
+
+        // A native menu with a single Quit item, kept compact.
+        let menu = NSMenu()
+        let quitItem = NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        item.menu = menu
 
         monitor.start()
         refreshUI()
@@ -45,17 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func trayClicked(_ sender: NSStatusBarButton) {
-        let popover = popover ?? NSPopover()
-        popover.behavior = .transient
-        popover.animates = true
-        popover.contentViewController = PopoverViewController(content: PopoverBuilder.unifiedContent(
-            status: monitor.latest, derived: derivedRates()))
-        if popover.isShown {
-            popover.close()
-        } else {
-            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
-        }
-        self.popover = popover
+        // The item's menu handles display; nothing extra to do here.
+    }
+
+    @objc private func quitApp() {
+        NSApplication.shared.terminate(nil)
     }
 
     private func refreshUI() {
@@ -130,11 +130,3 @@ extension AppDelegate {
     private var derived: DerivedRates { DerivedRates(generation: monitor.derivedGenerationRate) }
 }
 
-// MARK: - Popover view controller wrapper
-
-final class PopoverViewController: NSViewController {
-    private let content: NSView
-    init(content: NSView) { self.content = content; super.init(nibName: nil, bundle: nil) }
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    override func loadView() { view = content }
-}
