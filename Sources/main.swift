@@ -16,6 +16,12 @@ enum Indicator: CaseIterable {
     case context     // context window usage
 }
 
+/// Rates derived by the monitor, used so a per-request value can read N/A
+/// when it is not available.
+struct DerivedRates {
+    var generation: Double?
+}
+
 // MARK: - App delegate
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
