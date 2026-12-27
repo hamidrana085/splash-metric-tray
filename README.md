@@ -1,6 +1,6 @@
 # Splash Monitor
 
-A native macOS menu-bar app that watches a running Splash inference server and shows three always-visible indicators: generation speed, request activity, and context usage. Each indicator is clickable and opens a small native popover with the value plus an honest explanation of what it means (or why it reads `N/A`).
+A native macOS menu-bar app that watches a running Splash inference server through a single unified tray icon. Clicking it opens one native popover that lists all three indicators together — generation speed, request tokens, and context usage — each with an honest explanation of what it means (or why it reads `N/A`).
 
 It never launches, restarts, or configures Splash. It only reads `GET /status` over a reusable connection at ~1 Hz and auto-recovers when the server comes back.
 

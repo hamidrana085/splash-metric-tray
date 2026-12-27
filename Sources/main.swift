@@ -11,8 +11,8 @@ app.run()
 // MARK: - Indicator identity
 
 enum Indicator: CaseIterable {
-    case activity     // request tokens for the current request
     case generation   // output tokens / second
+    case activity     // generated answer tokens for the current request
     case context     // context window usage
 }
 
@@ -22,17 +22,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let monitor = SplashMonitor()
     private var pollTimer: Timer?
 
-    // One clickable status item per indicator, ordered left to right.
-    private var items: [Indicator: NSStatusItem] = [:]
-    private var popovers: [Indicator: NSPopover] = [:]
+    // A single unified tray icon. Clicking it opens one popover that lists
+    // all three indicators together, each as its own row.
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        for indicator in Indicator.allCases {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.button?.target = self
-            item.button?.action = #selector(indicatorClicked(_:))
-            items[indicator] = item
-        }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.imagePosition = .imageOnly
+        item.button?.target = self
+        item.button?.action = #selector(trayClicked(_:))
+        statusItem = item
 
         monitor.start()
         refreshUI()
@@ -44,43 +44,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func indicatorClicked(_ sender: NSStatusBarButton) {
-        guard let indicator = items.first(where: { $0.value.button === sender })?.key else { return }
-        showPopover(for: indicator)
-    }
-
-    private func showPopover(for indicator: Indicator) {
-        guard let button = items[indicator]?.button else { return }
-        let popover = popovers[indicator] ?? NSPopover()
-        popovers[indicator] = popover
+    @objc private func trayClicked(_ sender: NSStatusBarButton) {
+        let popover = popover ?? NSPopover()
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = makePopoverController(for: indicator)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController = PopoverViewController(content: PopoverBuilder.unifiedContent(
+            status: monitor.latest, derived: derivedRates()))
+        if popover.isShown {
+            popover.close()
+        } else {
+            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        }
+        self.popover = popover
     }
 
-    private func makePopoverController(for indicator: Indicator) -> NSViewController {
-        let vc = NSViewController()
-        let content = PopoverBuilder.content(for: indicator, status: monitor.latest, derived: derivedRates())
-        vc.view = content
-        return vc
+    private func refreshUI() {
+        statusItem?.button?.image = trayImage(monitor.latest)
     }
 
     private func derivedRates() -> DerivedRates {
         DerivedRates(generation: monitor.derivedGenerationRate)
     }
 
-    private func refreshUI() {
-        let s = monitor.latest
-        set(items[.generation]!, symbol: "bolt.fill", text: generationText(s))
-        set(items[.activity]!, symbol: "number", text: activityText(s))
-        set(items[.context]!, symbol: "memorychip", text: contextText(s))
-    }
+    /// Renders the single tray image shown in the menu bar: each indicator's
+    /// icon and live value side by side, separated by a divider.
+    private func trayImage(_ s: SplashStatus) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+        let parts: [(String, String)] = [
+            ("bolt.fill", generationText(s)),
+            ("number", activityText(s)),
+            ("memorychip", contextText(s)),
+        ]
 
-    private func set(_ item: NSStatusItem, symbol: String, text: String) {
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        item.button?.imagePosition = .imageLeading
-        item.button?.attributedTitle = NSAttributedString(string: text)
+        // Measure each segment so the image width fits its content.
+        var segments: [(image: NSImage, text: NSAttributedString, width: CGFloat)] = []
+        var totalWidth: CGFloat = 0
+        for (symbol, text) in parts {
+            let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(size: NSSize(width: 12, height: 12))
+            let attr = NSMutableAttributedString(string: text, attributes: [
+                .font: font,
+                .foregroundColor: NSColor.labelColor,
+            ])
+            segments.append((icon, attr, icon.size.width + attr.size().width))
+            totalWidth += icon.size.width + attr.size().width
+        }
+        let separatorWidth: CGFloat = 10
+        totalWidth += separatorWidth * CGFloat(parts.count - 1)
+
+        let image = NSImage(size: NSSize(width: ceil(totalWidth), height: 18))
+        image.lockFocus()
+
+        var x: CGFloat = 0
+        for (index, segment) in segments.enumerated() {
+            if index > 0 {
+                let separator = NSAttributedString(string: "|", attributes: [
+                    .font: font,
+                    .foregroundColor: NSColor.separatorColor,
+                ])
+                separator.draw(at: NSPoint(x: x, y: 3))
+                x += separator.size().width + separatorWidth
+            }
+            // Draw the icon, then the text immediately after it.
+            let iconSize = segment.image.size
+            segment.image.draw(in: NSRect(x: x, y: 3, width: iconSize.width, height: iconSize.height))
+            segment.text.draw(at: NSPoint(x: x + iconSize.width + 2, y: 3))
+            x += segment.width + 2
+        }
+
+        image.unlockFocus()
+        return image
     }
 }
 
@@ -106,4 +138,13 @@ extension AppDelegate {
         rate.map { String(format: "%.0f t/s", $0) } ?? "N/A"
     }
     private var derived: DerivedRates { DerivedRates(generation: monitor.derivedGenerationRate) }
+}
+
+// MARK: - Popover view controller wrapper
+
+final class PopoverViewController: NSViewController {
+    private let content: NSView
+    init(content: NSView) { self.content = content; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func loadView() { view = content }
 }
