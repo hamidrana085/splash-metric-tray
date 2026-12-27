@@ -73,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshUI() {
         let s = monitor.latest
         set(items[.generation]!, symbol: "bolt.fill", text: generationText(s))
-        set(items[.activity]!, symbol: "chart.bar", text: activityText(s))
+        set(items[.activity]!, symbol: "number", text: activityText(s))
         set(items[.context]!, symbol: "memorychip", text: contextText(s))
     }
 
