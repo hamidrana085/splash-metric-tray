@@ -33,8 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(trayClicked(_:))
         statusItem = item
 
-        // A native menu with a single Quit item, kept compact.
+        // Native menu: "Open Splash" above "Quit".
         let menu = NSMenu()
+        let openSplashItem = NSMenuItem(title: "Open Splash", action: #selector(openSplashApp), keyEquivalent: "")
+        openSplashItem.target = self
+        menu.addItem(openSplashItem)
         let quitItem = NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -56,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quitApp() {
         NSApplication.shared.terminate(nil)
+    }
+
+    @objc private func openSplashApp() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Splash.app"))
     }
 
     private func refreshUI() {
