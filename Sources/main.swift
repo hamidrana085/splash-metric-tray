@@ -67,49 +67,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Renders the single tray image shown in the menu bar: each indicator's
-    /// icon and live value side by side, separated by a divider.
+    /// icon and live value side by side, separated by a divider. The whole line is
+    /// drawn as one attributed string, then recolored with a labelColor fill using
+    /// .sourceAtop so the icons render white to match the text.
     private func trayImage(_ s: SplashStatus) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        let parts: [(String, String)] = [
-            ("bolt.fill", generationText(s)),
-            ("number", activityText(s)),
-            ("memorychip", contextText(s)),
-        ]
 
-        // Measure each segment so the image width fits its content.
-        var segments: [(image: NSImage, text: NSAttributedString, width: CGFloat)] = []
-        var totalWidth: CGFloat = 0
-        for (symbol, text) in parts {
-            let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(size: NSSize(width: 12, height: 12))
-            let attr = NSMutableAttributedString(string: text, attributes: [
-                .font: font,
-                .foregroundColor: NSColor.labelColor,
-            ])
-            segments.append((icon, attr, icon.size.width + attr.size().width))
-            totalWidth += icon.size.width + attr.size().width
+        func icon(_ symbol: String) -> NSAttributedString {
+            let attachment = NSTextAttachment()
+            attachment.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            return NSAttributedString(attachment: attachment)
         }
-        let separatorWidth: CGFloat = 10
-        totalWidth += separatorWidth * CGFloat(parts.count - 1)
 
-        let image = NSImage(size: NSSize(width: ceil(totalWidth), height: 18))
+        let line = NSMutableAttributedString()
+        line.append(icon("bolt.fill"))
+        line.append(NSAttributedString(string: " " + generationText(s)))
+        line.append(NSAttributedString(string: "   |   "))
+        line.append(icon("number"))
+        line.append(NSAttributedString(string: " " + activityText(s)))
+        line.append(NSAttributedString(string: "   |   "))
+        line.append(icon("memorychip"))
+        line.append(NSAttributedString(string: " " + contextText(s)))
+        line.addAttributes([.font: font], range: NSRange(location: 0, length: line.length))
+
+        let size = line.size()
+        let image = NSImage(size: NSSize(width: ceil(size.width), height: ceil(size.height)))
         image.lockFocus()
+        line.draw(at: .zero)
 
-        var x: CGFloat = 0
-        for (index, segment) in segments.enumerated() {
-            if index > 0 {
-                let separator = NSAttributedString(string: "|", attributes: [
-                    .font: font,
-                    .foregroundColor: NSColor.separatorColor,
-                ])
-                separator.draw(at: NSPoint(x: x, y: 3))
-                x += separator.size().width + separatorWidth
-            }
-            // Draw the icon, then the text immediately after it.
-            let iconSize = segment.image.size
-            segment.image.draw(in: NSRect(x: x, y: 3, width: iconSize.width, height: iconSize.height))
-            segment.text.draw(at: NSPoint(x: x + iconSize.width + 2, y: 3))
-            x += segment.width + 2
-        }
+        // Recolor the drawn glyphs (including the icons) to labelColor so they
+        // render white in the menu bar instead of black.
+        NSGraphicsContext.current?.compositingOperation = .sourceAtop
+        NSColor.labelColor.setFill()
+        NSRect(origin: .zero, size: image.size).fill()
 
         image.unlockFocus()
         return image
