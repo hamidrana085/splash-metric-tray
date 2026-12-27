@@ -11,8 +11,8 @@ app.run()
 // MARK: - Indicator identity
 
 enum Indicator: CaseIterable {
+    case activity     // request tokens for the current request
     case generation   // output tokens / second
-    case activity     // requests being served, queued, waiting
     case context     // context window usage
 }
 
