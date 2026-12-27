@@ -43,7 +43,7 @@ enum PopoverBuilder {
         switch indicator {
         case .generation: return "Generation speed"
         case .reading:    return "Reading speed"
-        case .activity:   return "Request activity"
+        case .activity:   return "Request tokens"
         case .context:    return "Context usage"
         }
     }
@@ -98,10 +98,10 @@ enum PopoverBuilder {
                 ? "Prompt ingestion rate while the prompt is being read."
                 : "No request is currently reading a prompt."
         case .activity:
-            let waiting = status.admissionWaiting ?? 0
-            return waiting > 0
-                ? "\(waiting) request(s) are waiting for admission."
-                : "All admitted requests are being served."
+            if status.currentRequestTokens == nil {
+                return "No request is active yet. Generated answer tokens appear when one starts."
+            }
+            return "Generated answer tokens for the current request."
         case .context:
             return "Prompt tokens against the server's maximum context window."
         }

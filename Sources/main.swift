@@ -99,7 +99,8 @@ extension AppDelegate {
     }
     private func activityText(_ s: SplashStatus) -> String {
         guard s.ready == true else { return "N/A" }
-        return "\(s.activeRequests.count) act · \(s.admissionWaiting ?? 0) wait"
+        guard let tokens = s.currentRequestTokens else { return "idle" }
+        return "\(tokens) tok"
     }
     private func contextText(_ s: SplashStatus) -> String {
         guard s.ready == true, let max = s.maximumContextTokens else { return "N/A" }

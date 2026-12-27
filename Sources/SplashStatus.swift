@@ -61,6 +61,13 @@ struct SplashStatus {
     var anyPrefilling: Bool { activeRequests.contains { $0.phase == "prefill" } }
     var anyDecoding: Bool { activeRequests.contains { $0.phase == "decode" } }
 
+    /// Generated answer tokens for a single request (not the context total).
+    /// Nil when no request is active.
+    var currentRequestTokens: Int? {
+        guard let req = activeRequests.first else { return nil }
+        return req.generatedTokens
+    }
+
     /// Prompt tokens currently occupying context, taken from the active request
     /// that reports the most. Nil when no request is active or the field is absent,
     /// so the UI can show "N/A" instead of guessing.
