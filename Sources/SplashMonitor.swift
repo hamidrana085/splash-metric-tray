@@ -23,6 +23,10 @@ final class SplashMonitor {
     private(set) var derivedGenerationRate: Double?
     private(set) var derivedReadingRate: Double?
 
+    /// Last recorded prompt-token usage while a request was active, so the context
+    /// indicator keeps showing the final value instead of snapping back to zero when idle.
+    private(set) var lastRecordedContextUsage: Int?
+
     private let session: URLSession
 
     init() {
@@ -45,6 +49,10 @@ final class SplashMonitor {
                 if let http = response as? HTTPURLResponse, http.statusCode == 200, let data {
                     self.latest = SplashStatus.parse(data)
                     self.updateDerivedRates()
+                    // Remember the last recorded context usage so it persists after a request ends.
+                    if !self.latest.activeRequests.isEmpty, let used = self.latest.promptTokensUsed {
+                        self.lastRecordedContextUsage = used
+                    }
                 } else {
                     // Server unreachable / non-200: indicators show N/A.
                     self.latest = SplashStatus()

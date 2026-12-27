@@ -104,7 +104,8 @@ extension AppDelegate {
     }
     private func contextText(_ s: SplashStatus) -> String {
         guard s.ready == true, let max = s.maximumContextTokens else { return "N/A" }
-        let used = s.promptTokensUsed ?? 0
+        // When idle, show the last recorded usage instead of snapping back to 0.
+        let used = s.promptTokensUsed ?? monitor.lastRecordedContextUsage ?? 0
         return "\(Int(Double(used) / Double(max) * 100))% ctx"
     }
     private func rateText(_ s: SplashStatus, _ rate: Double?) -> String {
