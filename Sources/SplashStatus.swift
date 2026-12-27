@@ -7,7 +7,6 @@ struct ActiveRequest: Equatable {
     var id: Int
     var phase: String            // "prefill" | "decode"
     var promptTokens: Int?       // total prompt tokens for this request
-    var promptProcessed: Int?      // tokens ingested so far
     var generatedTokens: Int?        // output tokens produced so far
     var maxNewTokens: Int?
     var ageMs: Double?
@@ -18,7 +17,6 @@ struct ActiveRequest: Equatable {
             id: id,
             phase: obj["phase"] as? String ?? "unknown",
             promptTokens: obj["prompt_tokens"] as? Int,
-            promptProcessed: obj["prompt_processed"] as? Int,
             generatedTokens: obj["generated_tokens"] as? Int,
             maxNewTokens: obj["max_new_tokens"] as? Int,
             ageMs: obj["age_ms"] as? Double)
@@ -34,7 +32,6 @@ struct SplashStatus {
     var activeRequests: [ActiveRequest] = []
     var admissionWaiting: Int?
     var generationTokensPerSecond: Double?  // metrics.decode_tokens_per_second (aggregate)
-    var prefillTokensPerSecond: Double?    // metrics.prefill_tokens_per_second (aggregate)
     var httpActive: Int?
 
     static func parse(_ data: Data) -> SplashStatus {
@@ -49,7 +46,6 @@ struct SplashStatus {
         }
         if let metrics = root["metrics"] as? [String: Any] {
             s.generationTokensPerSecond = metrics["decode_tokens_per_second"] as? Double
-            s.prefillTokensPerSecond = metrics["prefill_tokens_per_second"] as? Double
         }
         s.httpActive = (root["http"] as? [String: Any])?["active"] as? Int
         if let reqs = root["active_requests"] as? [[String: Any]] {
@@ -58,7 +54,6 @@ struct SplashStatus {
         return s
     }
 
-    var anyPrefilling: Bool { activeRequests.contains { $0.phase == "prefill" } }
     var anyDecoding: Bool { activeRequests.contains { $0.phase == "decode" } }
 
     /// Generated answer tokens for a single request (not the context total).

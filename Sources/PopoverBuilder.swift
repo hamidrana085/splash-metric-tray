@@ -42,7 +42,6 @@ enum PopoverBuilder {
     private static func titleText(for indicator: Indicator) -> String {
         switch indicator {
         case .generation: return "Generation speed"
-        case .reading:    return "Reading speed"
         case .activity:   return "Request tokens"
         case .context:    return "Context usage"
         }
@@ -58,11 +57,6 @@ enum PopoverBuilder {
             return derived.generation != nil
                 ? String(format: "%.1f t/s", derived.generation!)
                 : "N/A"
-        case .reading:
-            if !status.anyPrefilling { return "idle" }
-            return derived.reading != nil
-                ? String(format: "%.1f t/s", derived.reading!)
-                : "N/A"
         case .activity:
             let waiting = status.admissionWaiting ?? 0
             return "\(status.activeRequests.count) active · \(waiting) waiting"
@@ -77,7 +71,6 @@ enum PopoverBuilder {
         guard status.ready == true else { return .secondaryLabelColor }
         switch indicator {
         case .generation: return status.activeRequests.isEmpty ? .secondaryLabelColor : .systemGreen
-        case .reading:    return status.anyPrefilling ? .systemTeal : .secondaryLabelColor
         default:          return .labelColor
         }
     }
@@ -93,10 +86,6 @@ enum PopoverBuilder {
             return status.activeRequests.isEmpty
                 ? "No request is generating right now."
                 : "Per-request output rate from generated_tokens deltas over elapsed time."
-        case .reading:
-            return status.anyPrefilling
-                ? "Prompt ingestion rate while the prompt is being read."
-                : "No request is currently reading a prompt."
         case .activity:
             if status.currentRequestTokens == nil {
                 return "No request is active yet. Generated answer tokens appear when one starts."
@@ -112,5 +101,4 @@ enum PopoverBuilder {
 /// per-request value is not available.
 struct DerivedRates {
     var generation: Double?
-    var reading: Double?
 }

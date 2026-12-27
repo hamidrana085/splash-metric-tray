@@ -12,7 +12,6 @@ app.run()
 
 enum Indicator: CaseIterable {
     case generation   // output tokens / second
-    case reading     // prompt ingestion / second (prefill)
     case activity     // requests being served, queued, waiting
     case context     // context window usage
 }
@@ -68,13 +67,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func derivedRates() -> DerivedRates {
-        DerivedRates(generation: monitor.derivedGenerationRate, reading: monitor.derivedReadingRate)
+        DerivedRates(generation: monitor.derivedGenerationRate)
     }
 
     private func refreshUI() {
         let s = monitor.latest
         set(items[.generation]!, symbol: "bolt.fill", text: generationText(s))
-        set(items[.reading]!, symbol: "doc.text", text: readingText(s))
         set(items[.activity]!, symbol: "chart.bar", text: activityText(s))
         set(items[.context]!, symbol: "memorychip", text: contextText(s))
     }
@@ -93,10 +91,6 @@ extension AppDelegate {
         guard s.ready == true else { return "N/A" }
         return s.activeRequests.isEmpty ? "idle" : rateText(s, derived.generation)
     }
-    private func readingText(_ s: SplashStatus) -> String {
-        guard s.ready == true else { return "N/A" }
-        return s.anyPrefilling ? rateText(s, derived.reading) : "idle"
-    }
     private func activityText(_ s: SplashStatus) -> String {
         guard s.ready == true else { return "N/A" }
         guard let tokens = s.currentRequestTokens else { return "idle" }
@@ -111,5 +105,5 @@ extension AppDelegate {
     private func rateText(_ s: SplashStatus, _ rate: Double?) -> String {
         rate.map { String(format: "%.0f t/s", $0) } ?? "N/A"
     }
-    private var derived: DerivedRates { DerivedRates(generation: monitor.derivedGenerationRate, reading: monitor.derivedReadingRate) }
+    private var derived: DerivedRates { DerivedRates(generation: monitor.derivedGenerationRate) }
 }

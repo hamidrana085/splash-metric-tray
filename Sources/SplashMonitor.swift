@@ -2,12 +2,11 @@ import Foundation
 
 /// Polls Splash `/status` once per second over a reusable session.
 ///
-/// Derives the four indicators from real server data only. Per-request generation
+/// Derives the indicators from real server data only. Per-request generation
 /// speed comes from `generated_tokens` deltas over elapsed time (not the aggregate
 /// `decode_tokens_per_second`, which the docs label as not a single request's rate).
-/// Reading speed comes from `prompt_processed` progress samples. When a value cannot
-/// be obtained it is nil and the UI shows "N/A" with a reason. No inference is
-/// issued by this app; nothing here launches or restarts Splash.
+/// When a value cannot be obtained it is nil and the UI shows "N/A" with a reason.
+/// No inference is issued by this app; nothing here launches or restarts Splash.
 final class SplashMonitor {
     static let baseURL = URL(string: "http://127.0.0.1:8000")!
     static let pollInterval: TimeInterval = 1.0
@@ -17,11 +16,9 @@ final class SplashMonitor {
 
     // Per-request previous samples so we can derive rates from deltas.
     private var previousGenerated: [Int: Int] = [:]
-    private var previousProcessed: [Int: Int] = [:]
 
-    // Derived, per-second rates for the currently active request (nil if none).
+    // Derived, per-second rate for the currently active request (nil if none).
     private(set) var derivedGenerationRate: Double?
-    private(set) var derivedReadingRate: Double?
 
     /// Last recorded prompt-token usage while a request was active, so the context
     /// indicator keeps showing the final value instead of snapping back to zero when idle.
@@ -57,7 +54,6 @@ final class SplashMonitor {
                     // Server unreachable / non-200: indicators show N/A.
                     self.latest = SplashStatus()
                     self.derivedGenerationRate = nil
-                    self.derivedReadingRate = nil
                 }
                 self.lastPoll = Date()
             }
@@ -80,22 +76,11 @@ final class SplashMonitor {
             derivedGenerationRate = nil
         }
 
-        // Reading speed: prompt ingestion rate while a request is prefilling.
-        if let req = latest.activeRequests.first(where: { $0.phase == "prefill" }),
-           let processed = req.promptProcessed, let prevProcessed = previousProcessed[req.id] {
-            derivedReadingRate = Double(processed - prevProcessed) / dt
-        } else {
-            derivedReadingRate = nil
-        }
-
         // Remember samples for the next poll.
         var nextGen: [Int: Int] = [:]
-        var nextProcessed: [Int: Int] = [:]
         for req in latest.activeRequests {
             if let g = req.generatedTokens { nextGen[req.id] = g }
-            if let p = req.promptProcessed { nextProcessed[req.id] = p }
         }
         previousGenerated = nextGen
-        previousProcessed = nextProcessed
     }
 }
