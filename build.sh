@@ -13,6 +13,9 @@ TARGET="arm64-apple-macos13"
 echo "Assembling bundle..."
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 cp "$DIR/Resources/Info.plist" "$CONTENTS/Info.plist"
+if [ -f "$DIR/Resources/AppIcon.icns" ]; then
+    cp "$DIR/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
+fi
 
 echo "Compiling sources..."
 swiftc -O -sdk "$SDK" -target "$TARGET" \
